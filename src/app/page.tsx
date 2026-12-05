@@ -7,6 +7,16 @@ import { CategoryGrid } from '@/components/home/category-grid';
 import { api } from '@/lib/api';
 import type { Theme, ProductSummary, Category } from '@/lib/api';
 
+function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <div className="text-center mb-10">
+      <p className="text-[11px] uppercase tracking-[0.35em] text-brand-accent mb-3">{eyebrow}</p>
+      <h2 className="font-display text-3xl md:text-4xl text-brand-primary">{title}</h2>
+      <div className="mx-auto mt-4 h-px w-16 bg-brand-accent" />
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [theme, setTheme] = useState<Theme | null>(null);
   const [featured, setFeatured] = useState<ProductSummary[]>([]);
@@ -36,7 +46,7 @@ export default function HomePage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-500">Cargando...</p>
+        <p className="text-stone-500">Cargando...</p>
       </div>
     );
   }
@@ -44,14 +54,14 @@ export default function HomePage() {
   return (
     <div>
       {theme && <HeroBanner theme={theme} />}
-      <section className="max-w-7xl mx-auto px-4 py-16">
-        <h2 className="font-display text-3xl text-brand-primary mb-8">Productos Destacados</h2>
+      <section className="max-w-7xl mx-auto px-4 py-16 md:py-20">
+        <SectionHeading eyebrow="Selección de la casa" title="Productos Destacados" />
         <FeaturedProducts products={featured} />
       </section>
       {categories.length > 0 && (
-        <section className="bg-brand-light py-16">
+        <section className="bg-brand-light border-y border-[#E9DFD2] py-16 md:py-20">
           <div className="max-w-7xl mx-auto px-4">
-            <h2 className="font-display text-3xl text-brand-primary mb-8">Nuestras Categorías</h2>
+            <SectionHeading eyebrow="Explora" title="Nuestras Categorías" />
             <CategoryGrid categories={categories} />
           </div>
         </section>

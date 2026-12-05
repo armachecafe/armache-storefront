@@ -7,20 +7,23 @@ interface CategoryGridProps {
 
 export function CategoryGrid({ categories }: CategoryGridProps) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
       {categories.map((cat) => (
         <Link
           key={cat.categoryId}
           href={`/catalogo?category=${cat.categoryId}`}
-          className="group block bg-white rounded-xl p-6 text-center border border-gray-100 hover:border-brand-primary hover:shadow-md transition-all"
+          className="group block bg-[#FDFAF5] rounded-sm p-8 text-center border border-[#E3D5C2] hover:border-brand-accent hover:shadow-lg transition-all"
           data-testid={`category-card-${cat.slug}`}
         >
-          <div className="text-3xl mb-3">
+          <div className="text-4xl mb-4 transition-transform duration-300 group-hover:scale-110">
             {getCategoryEmoji(cat.categoryId)}
           </div>
-          <h3 className="font-semibold text-gray-900 group-hover:text-brand-primary">
+          <h3 className="font-display text-lg text-brand-primary group-hover:text-brand-secondary transition-colors">
             {cat.name}
           </h3>
+          <span className="inline-block mt-3 text-[11px] uppercase tracking-[0.25em] text-brand-accent">
+            Explorar
+          </span>
         </Link>
       ))}
     </div>
