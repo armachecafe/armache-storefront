@@ -55,7 +55,8 @@ test.describe('prod-smoke: catalog', () => {
     await expect(page.getByTestId('category-filters')).toBeVisible({ timeout: 15000 });
     await page.waitForLoadState('networkidle');
 
-    // ProductCard uses data-testid="product-card-<slug>" and IS the <a> (Next Link)
+    // ProductCard: data-testid="product-card-<slug>" is the image <a> (Next Link);
+    // the quick-add button is a sibling, so clicking the image navigates to detail.
     const productCard = page.locator('[data-testid^="product-card-"]').first();
     const hasProduct = await productCard.count() > 0;
     if (!hasProduct) {
