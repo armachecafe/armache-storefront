@@ -4,19 +4,53 @@
 
 @layer base {
   :root {
-    --brand-primary: 270 43% 44%;
-    --brand-accent: 28 47% 64%;
-    --background: 0 0% 100%;
-    --foreground: 270 43% 15%;
-    --muted: 270 10% 96%;
-    --muted-foreground: 270 10% 45%;
-    --border: 270 10% 90%;
-    --ring: 270 43% 44%;
+    /* Coffee tones matching tailwind.config.ts brand-* (HSL for shadcn-style vars). */
+    --brand-primary: 22 47% 16%; /* #3C2415 deep espresso */
+    --brand-accent: 38 45% 58%; /* #C6A15B caramel gold */
+    --background: 36 33% 97%;
+    --foreground: 22 40% 12%;
+    --muted: 36 30% 94%;
+    --muted-foreground: 22 15% 42%;
+    --border: 36 20% 87%;
+    --ring: 22 47% 16%;
   }
 }
 
 @layer base {
   body {
-    @apply bg-white text-gray-900 antialiased;
+    @apply bg-[#FAF7F1] text-gray-900 antialiased;
   }
+
+  ::selection {
+    background-color: #c6a15b;
+    color: #211510;
+  }
+}
+
+/* Corretto-style corner ribbon: gold/caramel right-triangle pinned to the
+   top-right corner of the product image area, with rotated label text.
+   Recreated from the visual language (no copied assets/CSS). */
+.corretto-ribbon {
+  position: absolute;
+  inset: 0;
+  background: #c6a15b;
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+}
+
+.corretto-ribbon-dark {
+  background: #6e5a44;
+}
+
+.corretto-ribbon-label {
+  position: absolute;
+  top: 22px;
+  right: -6px;
+  width: 80px;
+  transform: rotate(45deg);
+  transform-origin: center;
+  text-align: center;
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
