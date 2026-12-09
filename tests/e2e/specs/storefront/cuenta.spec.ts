@@ -70,8 +70,11 @@ async function mockCognitoPhoneAuth(page: Page) {
         'USERNAME'
       ];
       if ((username === NEW_E164 || username === BLOCKED_E164) && !confirmed.has(username)) {
+        // Comportamiento real del pool passwordless (verificado contra prod):
+        // un número jamás registrado responde PasswordResetRequiredException,
+        // no UserNotFoundException.
         return route.fulfill(
-          cognitoError('UserNotFoundException', 'Username/client id combination not found.'),
+          cognitoError('PasswordResetRequiredException', 'Password reset required for the user.'),
         );
       }
       return route.fulfill(

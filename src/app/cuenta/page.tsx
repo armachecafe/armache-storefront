@@ -15,7 +15,10 @@ function CuentaInner() {
   const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get('next') ?? '/cuenta/perfil';
+  // Solo rutas internas (evita open redirect a sitios externos).
+  const rawNext = searchParams.get('next');
+  const next =
+    rawNext !== null && /^\/(?!\/)/.test(rawNext) ? rawNext : '/cuenta/perfil';
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {

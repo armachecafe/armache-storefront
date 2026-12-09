@@ -57,7 +57,32 @@ export interface PhoneAuthError {
   message: string;
 }
 
+const PHONE_AUTH_CODES: ReadonlySet<string> = new Set([
+  'InvalidPhone',
+  'ConsentRequired',
+  'CodeMismatch',
+  'ExpiredCode',
+  'LimitExceeded',
+  'NotEnabled',
+  'NotAuthorized',
+  'UserNotFound',
+  'Unknown',
+]);
+
 export function toPhoneAuthError(err: unknown): PhoneAuthError {
+  // Idempotente: no re-mapear un error ya normalizado (p. ej. el RESET_PASSWORD
+  // que signInPhone convierte antes de lanzar para el fallback a registro).
+  if (
+    err !== null &&
+    typeof err === 'object' &&
+    'code' in err &&
+    typeof (err as { code: unknown }).code === 'string' &&
+    PHONE_AUTH_CODES.has((err as { code: string }).code) &&
+    'message' in err &&
+    typeof (err as { message: unknown }).message === 'string'
+  ) {
+    return err as PhoneAuthError;
+  }
   const name =
     err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : '';
   const rawMessage = err instanceof Error ? err.message : '';
@@ -93,6 +118,12 @@ export function toPhoneAuthError(err: unknown): PhoneAuthError {
         message: 'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
       };
     case 'UserNotFoundException':
+      return { code: 'UserNotFound', message: 'No encontramos este número. Regístralo para continuar.' };
+    // Quirk verificado contra prod (G3): en este pool passwordless, un número
+    // jamás registrado responde PasswordResetRequiredException (no UserNotFound)
+    // al iniciar sesión. Como acá nadie tiene contraseña, equivale a "desconocido":
+    // el caller sigue al flujo de registro, que es donde corre el gate de allowlist.
+    case 'PasswordResetRequiredException':
       return { code: 'UserNotFound', message: 'No encontramos este número. Regístralo para continuar.' };
     case 'UsernameExistsException':
       return { code: 'NotAuthorized', message: 'Este número ya está registrado. Te enviamos el código.' };
@@ -195,13 +226,22 @@ export async function signInPhone(phone: string): Promise<SignInOutput> {
       username: phone,
       options: { authFlowType: 'USER_AUTH' },
     });
-    if (
-      !out.isSignedIn &&
-      out.nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_FIRST_FACTOR_SELECTION'
-    ) {
-      const challenges = out.nextStep.availableChallenges ?? [];
-      if (challenges.includes('SMS_OTP')) {
-        return amplifyConfirmSignIn({ challengeResponse: 'SMS_OTP' });
+    if (!out.isSignedIn) {
+      // Amplify no lanza ante PasswordResetRequiredException: lo convierte en
+      // nextStep RESET_PASSWORD. En este pool nadie tiene contraseña (verificado
+      // contra prod: un número jamás registrado responde así), así que equivale
+      // a número desconocido → el caller sigue al flujo de registro.
+      if (out.nextStep.signInStep === 'RESET_PASSWORD') {
+        throw toPhoneAuthError({
+          name: 'PasswordResetRequiredException',
+          message: 'Password reset required for the user.',
+        });
+      }
+      if (out.nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_FIRST_FACTOR_SELECTION') {
+        const challenges = out.nextStep.availableChallenges ?? [];
+        if (challenges.includes('SMS_OTP')) {
+          return amplifyConfirmSignIn({ challengeResponse: 'SMS_OTP' });
+        }
       }
     }
     return out;
