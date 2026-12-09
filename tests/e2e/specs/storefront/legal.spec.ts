@@ -17,6 +17,15 @@ test.describe('Legal pages (Meta verification readiness)', () => {
     await expect(page.getByTestId('privacy-cookies')).toBeVisible();
   });
 
+  test('/politica-privacidad v2-whatsapp cubre compras por WhatsApp', async ({ page }) => {
+    await page.goto('/politica-privacidad/');
+    await expect(page.getByTestId('privacy-page')).toContainText('v2-whatsapp');
+    const wa = page.getByTestId('privacy-whatsapp');
+    await expect(wa).toBeVisible();
+    await expect(wa).toContainText('+51 978 777 081');
+    await expect(wa).toContainText('Acepto');
+  });
+
   test('/terminos renders payment, shipping and returns', async ({ page }) => {
     await page.goto('/terminos/');
     await expect(page.getByTestId('terms-page')).toBeVisible();
