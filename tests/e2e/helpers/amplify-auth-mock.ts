@@ -16,9 +16,9 @@ import type { Page } from '@playwright/test';
  * compatible with Amplify's decodeJWT parser.
  */
 
-const CLIENT_ID = '780qhrdegeu08g7nlb81bqpuvv';
-const USER_POOL_ID = 'us-east-1_jw3PdJZAN';
-const TEST_USERNAME = 'test@armachecafe.com';
+const CLIENT_ID = '6dmfb33732hso00uis2skuhm0b';
+const USER_POOL_ID = 'us-east-1_lDZxt4o0Z';
+const TEST_USERNAME = '+51999888777';
 
 /**
  * Encode a JSON object as a base64url string (no padding).

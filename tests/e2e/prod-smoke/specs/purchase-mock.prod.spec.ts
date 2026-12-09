@@ -34,7 +34,7 @@ test.describe('prod-smoke: purchase with payment mock', () => {
     // Reuse the authenticated session token from storageState (Amplify stores it in localStorage).
     await page.goto('/');
     const idToken = await page.evaluate(() => {
-      const clientId = '780qhrdegeu08g7nlb81bqpuvv';
+      const clientId = '6dmfb33732hso00uis2skuhm0b';
       const prefix = `CognitoIdentityServiceProvider.${clientId}`;
       const last = localStorage.getItem(`${prefix}.LastAuthUser`);
       return last ? localStorage.getItem(`${prefix}.${last}.idToken`) : null;

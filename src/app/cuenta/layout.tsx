@@ -19,15 +19,15 @@ export default function CuentaLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
 
   useEffect(() => {
-    // Don't redirect from the login/register page or forgot-password page
-    const publicPaths = ['/cuenta', '/cuenta/', '/cuenta/recuperar', '/cuenta/recuperar/'];
+    // Don't redirect from the phone-login page.
+    const publicPaths = ['/cuenta', '/cuenta/'];
     if (!isLoading && !isAuthenticated && !publicPaths.includes(pathname)) {
       router.replace('/cuenta');
     }
   }, [isAuthenticated, isLoading, pathname, router]);
 
-  // The /cuenta page (login/register) and /cuenta/recuperar render without the account layout chrome
-  const isPublicPage = pathname === '/cuenta' || pathname === '/cuenta/' || pathname.startsWith('/cuenta/recuperar');
+  // The /cuenta page (phone login) renders without the account layout chrome.
+  const isPublicPage = pathname === '/cuenta' || pathname === '/cuenta/';
   if (isPublicPage) {
     return <>{children}</>;
   }

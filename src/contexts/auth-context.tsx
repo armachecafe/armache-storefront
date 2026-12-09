@@ -30,9 +30,6 @@ import {
 import {
   getCurrentUser,
   getIdToken,
-  changePassword as authChangePassword,
-  changeEmail as authChangeEmail,
-  confirmEmailChange as authConfirmEmailChange,
   type CognitoUserAttributes,
   type AuthError,
 } from '@/lib/auth';
@@ -71,9 +68,6 @@ interface AuthContextValue extends AuthState {
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   getToken: () => Promise<string | null>;
-  changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
-  changeEmail: (newEmail: string) => Promise<void>;
-  confirmEmailChange: (code: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -226,22 +220,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return getIdToken();
   }, []);
 
-  const handleChangePassword = useCallback(async (oldPassword: string, newPassword: string) => {
-    await authChangePassword(oldPassword, newPassword);
-  }, []);
-
-  const handleChangeEmail = useCallback(async (newEmail: string) => {
-    await authChangeEmail(newEmail);
-  }, []);
-
-  const handleConfirmEmailChange = useCallback(
-    async (code: string) => {
-      await authConfirmEmailChange(code);
-      await refreshUser();
-    },
-    [refreshUser],
-  );
-
   return (
     <AuthContext.Provider
       value={{
@@ -255,9 +233,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         refreshUser,
         getToken,
-        changePassword: handleChangePassword,
-        changeEmail: handleChangeEmail,
-        confirmEmailChange: handleConfirmEmailChange,
       }}
     >
       {children}

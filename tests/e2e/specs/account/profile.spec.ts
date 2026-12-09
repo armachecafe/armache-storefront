@@ -28,15 +28,5 @@ test.describe('Profile', () => {
     await expect(profilePage.successMessage).toBeVisible();
   });
 
-  test('displays change password section', async ({ page, profilePage }) => {
-    await profilePage.goto();
-    await page.waitForLoadState('networkidle');
-    await expect(profilePage.changePasswordForm).toBeVisible({ timeout: 15000 });
-  });
 
-  test('displays change email section', async ({ page, profilePage }) => {
-    await profilePage.goto();
-    await page.waitForLoadState('networkidle');
-    await expect(profilePage.changeEmailForm).toBeVisible({ timeout: 15000 });
-  });
 });

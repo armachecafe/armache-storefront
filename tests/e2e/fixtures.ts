@@ -1,8 +1,5 @@
 import { test as base } from '@playwright/test';
 import { HeaderComponent } from './pages/header-component';
-import { LoginPage } from './pages/login-page';
-import { RegisterPage } from './pages/register-page';
-import { ForgotPasswordPage } from './pages/forgot-password-page';
 import { CatalogPage } from './pages/catalog-page';
 import { ProductDetailPage } from './pages/product-detail-page';
 import { CartPage } from './pages/cart-page';
@@ -15,9 +12,6 @@ import { injectAuthSession } from './helpers/amplify-auth-mock';
 
 type Fixtures = {
   header: HeaderComponent;
-  loginPage: LoginPage;
-  registerPage: RegisterPage;
-  forgotPasswordPage: ForgotPasswordPage;
   catalogPage: CatalogPage;
   /** Catálogo con el listado crudo real del backend (sin thumbnailUrl) */
   rawCatalogPage: CatalogPage;
@@ -33,21 +27,6 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   header: async ({ page }, use) => {
     await use(new HeaderComponent(page));
-  },
-  loginPage: async ({ page }, use) => {
-    await mockPublicApis(page);
-    await mockEmptyCart(page);
-    await use(new LoginPage(page));
-  },
-  registerPage: async ({ page }, use) => {
-    await mockPublicApis(page);
-    await mockEmptyCart(page);
-    await use(new RegisterPage(page));
-  },
-  forgotPasswordPage: async ({ page }, use) => {
-    await mockPublicApis(page);
-    await mockEmptyCart(page);
-    await use(new ForgotPasswordPage(page));
   },
   catalogPage: async ({ page }, use) => {
     await mockPublicApis(page);
