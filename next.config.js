@@ -13,8 +13,8 @@ const nextConfig = {
   },
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://api.armachecafe.com',
-    NEXT_PUBLIC_COGNITO_USER_POOL_ID: 'us-east-1_jw3PdJZAN',
-    NEXT_PUBLIC_COGNITO_CLIENT_ID: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID || '780qhrdegeu08g7nlb81bqpuvv',
+    NEXT_PUBLIC_COGNITO_USER_POOL_ID: process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID || 'us-east-1_lDZxt4o0Z',
+    NEXT_PUBLIC_COGNITO_CLIENT_ID: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID || '6dmfb33732hso00uis2skuhm0b',
   },
   trailingSlash: true,
 };
