@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw toPhoneAuthError({ name: 'Unknown', message: 'La sesión venció. Vuelve a ingresar tu número.' });
       }
       const trimmed = code.trim();
-      if (!/^\d{6}$/.test(trimmed)) {
+      if (!/^\d{6,10}$/.test(trimmed)) {
         throw toPhoneAuthError({ name: 'CodeMismatchException', message: 'code mismatch' });
       }
 

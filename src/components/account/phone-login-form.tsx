@@ -23,12 +23,21 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 /**
- * Passwordless phone login: phone screen → 6-digit code screen.
+ * Passwordless phone login: phone screen → código (6 registro / 8 login).
  * The OTP arrives by WhatsApp (never SMS); copy says so explicitly.
  */
 export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
-  const { startPhoneAuth, confirmPhoneCode, resendPhoneCode, cancelPhoneAuth, pendingPhone } =
-    useAuth();
+  const {
+    startPhoneAuth,
+    confirmPhoneCode,
+    resendPhoneCode,
+    cancelPhoneAuth,
+    pendingPhone,
+    pendingMode,
+  } = useAuth();
+  // Cognito emite 6 dígitos al registrar y 8 al iniciar sesión (verificado
+  // contra prod): la cantidad de casillas sigue al modo pendiente.
+  const boxCount = pendingMode === 'login' ? 8 : 6;
 
   const [screen, setScreen] = useState<Screen>('phone');
   const [phone, setPhone] = useState('');
@@ -45,6 +54,11 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    setDigits(Array(boxCount).fill(''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxCount]);
 
   useEffect(() => {
     if (screen === 'code') digitRefs.current[0]?.focus();
@@ -82,7 +96,6 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
       // Solo validación de OTP: nombre y contacto se completan en el checkout.
       await startPhoneAuth(phone, { consentAccepted: consent });
       setNeedsLoginCode(false);
-      setDigits(['', '', '', '', '', '']);
       setScreen('code');
       startCooldown();
     } catch (err) {
@@ -102,7 +115,7 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
       next[index] = digit;
       return next;
     });
-    if (digit && index < 5) digitRefs.current[index + 1]?.focus();
+    if (digit && index < boxCount - 1) digitRefs.current[index + 1]?.focus();
   }
 
   function handleDigitKeyDown(index: number, e: React.KeyboardEvent<HTMLInputElement>) {
@@ -112,15 +125,11 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
   }
 
   function handleDigitPaste(e: React.ClipboardEvent<HTMLInputElement>) {
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, boxCount);
     if (pasted.length === 0) return;
     e.preventDefault();
-    setDigits((prev) => {
-      const next = [...prev];
-      for (let i = 0; i < pasted.length; i++) next[i] = pasted[i] ?? '';
-      return next;
-    });
-    digitRefs.current[Math.min(pasted.length, 5)]?.focus();
+    setDigits(Array.from({ length: boxCount }, (_, i) => pasted[i] ?? ''));
+    digitRefs.current[Math.min(pasted.length, boxCount - 1)]?.focus();
   }
 
   async function handleCodeSubmit(e: React.FormEvent) {
@@ -128,8 +137,8 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
     setError(null);
 
     const code = digits.join('');
-    if (!/^\d{6}$/.test(code)) {
-      setError('El código tiene 6 dígitos. Revisa tu WhatsApp e intenta de nuevo.');
+    if (code.length !== boxCount || !/^\d+$/.test(code)) {
+      setError(`El código tiene ${boxCount} dígitos. Revisa tu WhatsApp e intenta de nuevo.`);
       return;
     }
 
@@ -139,10 +148,9 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
       if (result.signedIn) {
         onSuccess?.();
       } else if (result.needsLoginCode) {
-        // Register confirmed → fresh login OTP pending.
+        // Register confirmed → fresh login OTP pending (8 dígitos).
+        // El modo pasa a 'login' y el efecto re-dimensiona las casillas.
         setNeedsLoginCode(true);
-        setDigits(['', '', '', '', '', '']);
-        digitRefs.current[0]?.focus();
         startCooldown();
       }
     } catch (err) {
@@ -168,7 +176,7 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
   function handleBack() {
     cancelPhoneAuth();
     setScreen('phone');
-    setDigits(['', '', '', '', '', '']);
+    setDigits(Array(6).fill(''));
     setError(null);
     setNeedsLoginCode(false);
     if (timerRef.current) clearInterval(timerRef.current);
@@ -184,7 +192,7 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
           </div>
           <h3 className="font-semibold text-gray-900">Revisa tu WhatsApp</h3>
           <p className="text-sm text-gray-600 mt-1" data-testid="phone-whatsapp-copy">
-            Te enviamos un código de 6 dígitos por WhatsApp del {WHATSAPP_SENDER} al{' '}
+            Te enviamos un código de {boxCount} dígitos por WhatsApp del {WHATSAPP_SENDER} al{' '}
             <strong>{maskPhoneNumber(pendingPhone ?? normalizePhone(phone) ?? phone)}</strong>.
             {needsLoginCode && ' Ingresa este segundo código para entrar.'}
           </p>
@@ -192,7 +200,7 @@ export function PhoneLoginForm({ onSuccess }: PhoneLoginFormProps) {
 
         <div>
           <span id="phone-code-label" className="block text-sm font-medium text-gray-700 mb-1">
-            Código de 6 dígitos
+            Código de {boxCount} dígitos
           </span>
           <div className="flex gap-2 justify-center" role="group" aria-labelledby="phone-code-label">
             {digits.map((digit, index) => (

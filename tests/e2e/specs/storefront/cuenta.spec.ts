@@ -17,10 +17,11 @@ const NEW_PHONE = '911222333'; // → +51911222333
 const NEW_E164 = '+51911222333';
 const BLOCKED_PHONE = '900000000'; // → +51900000000
 const BLOCKED_E164 = '+51900000000';
-const CORRECT_CODE = '123456';
+const REGISTER_CODE = '123456';
+const LOGIN_CODE = '12345678';
 
 async function fillCode(page: Page, code: string) {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < code.length; i++) {
     await page.getByTestId(`phone-code-digit-${i}`).fill(code[i] ?? '');
   }
 }
@@ -104,7 +105,7 @@ async function mockCognitoPhoneAuth(page: Page) {
       // SMS_OTP / SMS_MFA answer: code is one of the ChallengeResponses values.
       const responses = (body?.['ChallengeResponses'] as Record<string, string> | undefined) ?? {};
       const code = responses['SMS_OTP_CODE'] ?? responses['SMS_MFA_CODE'] ?? responses['ANSWER'];
-      if (code !== CORRECT_CODE) {
+      if (code !== LOGIN_CODE) {
         return route.fulfill(cognitoError('CodeMismatchException', 'Invalid code.'));
       }
       const now = Math.floor(Date.now() / 1000);
@@ -146,7 +147,7 @@ async function mockCognitoPhoneAuth(page: Page) {
 
     if (target.includes('ConfirmSignUp')) {
       const confirmationCode = body?.['ConfirmationCode'];
-      if (confirmationCode !== CORRECT_CODE) {
+      if (confirmationCode !== REGISTER_CODE) {
         return route.fulfill(cognitoError('CodeMismatchException', 'Invalid code.'));
       }
       if (typeof body?.['Username'] === 'string') confirmed.add(body['Username']);
@@ -224,8 +225,10 @@ test.describe('/cuenta passwordless (teléfono + OTP por WhatsApp)', () => {
     await expect(page.getByTestId('phone-whatsapp-copy')).toContainText('+51 978 777 081');
     await expect(page.getByTestId('phone-whatsapp-copy')).toContainText('+51 987 ••• 321');
     await expect(page.getByTestId('phone-whatsapp-copy')).not.toContainText(EXISTING_E164);
+    // Login emite 8 dígitos (verificado contra prod): 8 casillas.
+    await expect(page.getByTestId('phone-code-digit-7')).toBeVisible();
 
-    await fillCode(page, CORRECT_CODE);
+    await fillCode(page, LOGIN_CODE);
     await page.getByTestId('phone-code-submit').click();
 
     await expect(page).toHaveURL(/\/cuenta\/perfil/);
@@ -239,14 +242,17 @@ test.describe('/cuenta passwordless (teléfono + OTP por WhatsApp)', () => {
     await page.getByTestId('phone-submit-button').click();
 
     await expect(page.getByTestId('phone-code-form')).toBeVisible();
-    await fillCode(page, CORRECT_CODE);
+    // Registro emite 6 dígitos: sin octava casilla.
+    await expect(page.getByTestId('phone-code-digit-7')).toHaveCount(0);
+    await fillCode(page, REGISTER_CODE);
     await page.getByTestId('phone-code-submit').click();
 
     // Register confirm → fresh login OTP: still on the code screen with guidance.
     await expect(page.getByTestId('phone-code-form')).toBeVisible();
     await expect(page.getByTestId('phone-whatsapp-copy')).toContainText('segundo código');
+    await expect(page.getByTestId('phone-code-digit-7')).toBeVisible();
 
-    await fillCode(page, CORRECT_CODE);
+    await fillCode(page, LOGIN_CODE);
     await page.getByTestId('phone-code-submit').click();
 
     await expect(page).toHaveURL(/\/cuenta\/perfil/);
@@ -260,7 +266,7 @@ test.describe('/cuenta passwordless (teléfono + OTP por WhatsApp)', () => {
     await page.getByTestId('phone-submit-button').click();
 
     await expect(page.getByTestId('phone-code-form')).toBeVisible();
-    await fillCode(page, '000000');
+    await fillCode(page, '00000000');
     await page.getByTestId('phone-code-submit').click();
 
     await expect(page.getByTestId('phone-code-error')).toContainText('no coincide');
@@ -317,7 +323,7 @@ test.describe('/cuenta passwordless (teléfono + OTP por WhatsApp)', () => {
     await page.getByTestId('phone-submit-button').click();
 
     await expect(page.getByTestId('phone-code-form')).toBeVisible();
-    await fillCode(page, CORRECT_CODE);
+    await fillCode(page, LOGIN_CODE);
     await page.getByTestId('phone-code-submit').click();
 
     await expect(page).toHaveURL(/\/checkout/);
