@@ -54,9 +54,9 @@ test.describe('Detalle del pedido', () => {
 
     const items = page.getByTestId('order-timeline-item');
     await expect(items).toHaveCount(3);
-    await expect(items.nth(0)).toContainText('Pedido recibido');
+    await expect(items.nth(0)).toContainText('Pago confirmado');
     await expect(items.nth(1)).toContainText('Pendiente de pago');
-    await expect(items.nth(2)).toContainText('Pago confirmado');
+    await expect(items.nth(2)).toContainText('Pedido recibido');
   });
 
   test('sin enums crudos visibles para el cliente', async ({ page }) => {
@@ -84,7 +84,7 @@ test.describe('Detalle del pedido', () => {
     await expect(badge).toHaveText('Pago en revisión');
 
     const items = page.getByTestId('order-timeline-item');
-    await expect(items.last()).toContainText('Pago en revisión');
+    await expect(items.nth(0)).toContainText('Pago en revisión');
   });
 
   test('prueba rechazada muestra badge real e historial con rechazo', async ({ page }) => {
@@ -101,7 +101,7 @@ test.describe('Detalle del pedido', () => {
 
     const items = page.getByTestId('order-timeline-item');
     await expect(items).toHaveCount(3);
-    await expect(items.nth(2)).toContainText('Pago rechazado');
+    await expect(items.nth(0)).toContainText('Pago rechazado');
     await expect(page.getByText('PAYMENT_REJECTED')).toHaveCount(0);
   });
 
@@ -118,8 +118,8 @@ test.describe('Detalle del pedido', () => {
     await expect(badge).toHaveText('Pendiente de pago');
 
     const items = page.getByTestId('order-timeline-item');
-    await expect(items.nth(0)).toContainText('Pedido recibido');
-    await expect(items.nth(1)).toContainText('Pendiente de pago');
+    await expect(items.nth(0)).toContainText('Pendiente de pago');
+    await expect(items.nth(1)).toContainText('Pedido recibido');
   });
 
   test('pedido pendiente muestra botón de WhatsApp con el código', async ({ page }) => {
@@ -171,6 +171,18 @@ test.describe('Detalle del pedido', () => {
 
     await expect(page.getByTestId('order-detail')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('order-delivery-date')).toContainText('15 de diciembre');
+  });
+
+  test('historial muestra lo más nuevo primero', async ({ page }) => {
+    await page.goto('/cuenta/pedidos/detalle/?id=order-pend-001');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByTestId('order-detail')).toBeVisible({ timeout: 15000 });
+
+    const items = page.getByTestId('order-timeline-item');
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0)).toContainText('Pago confirmado');
+    await expect(items.nth(2)).toContainText('Pedido recibido');
   });
 
   test('lista de pedidos muestra la etiqueta del cliente', async ({ page }) => {
