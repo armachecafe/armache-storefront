@@ -32,6 +32,10 @@ type ContractCheckoutSession = ContractSchemas['CheckoutSession'];
 type ContractCheckoutItem = NonNullable<ContractCheckoutSession['items']>[number];
 type ContractShippingQuote = ContractSchemas['ShippingQuote'];
 type ContractPaymentResult = ContractSchemas['PaymentResult'];
+type ContractQuoteInput = ContractSchemas['QuoteCheckoutInput'];
+type ContractQuoteResponse = ContractSchemas['QuoteCheckoutResponse'];
+type ContractCreateOrderInput = ContractSchemas['CreateManualOrderInput'];
+type ContractManualOrder = ContractSchemas['ManualOrder'];
 
 // Types that already match the UI shape are re-exported directly from the
 // contract (no mapping needed).
@@ -233,6 +237,164 @@ function mapPaymentResult(result: ContractPaymentResult): PaymentResult {
 
 const CATALOG_CDN_BASE = 'https://cdn.armachecafe.com';
 
+// ---------------------------------------------------------------------------
+// Manual checkout por billetera (issue #15). El contrato trabaja en soles
+// (PEN float); la UI trabaja en centavos. La conversión vive acá.
+// ---------------------------------------------------------------------------
+
+const solesToCents = (soles: number): number => Math.round(soles * 100);
+
+export interface ManualQuoteItemInput {
+  sku: string;
+  quantity: number;
+}
+
+export type ManualShippingMethod =
+  | { type: 'DELIVERY' }
+  | { type: 'PICKUP'; pickupLocationId: string };
+
+export interface ManualDeliveryPin {
+  address: string;
+  district: string;
+  lat: number;
+  lng: number;
+}
+
+export interface ManualShippingAddress {
+  department: string;
+  province: string;
+  district: string;
+  addressLine: string;
+  reference?: string;
+}
+
+export interface ManualQuoteInput {
+  items: ManualQuoteItemInput[];
+  shippingMethod: ManualShippingMethod;
+  shippingAddress?: ManualShippingAddress;
+  deliveryAddress?: ManualDeliveryPin;
+  contactEmail?: string;
+  receiptChannel?: 'WHATSAPP' | 'EMAIL';
+}
+
+export interface ManualQuoteItem {
+  sku: string;
+  productName: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+}
+
+export interface ManualQuote {
+  items: ManualQuoteItem[];
+  subtotalCents: number;
+  shippingCents: number;
+  totalCents: number;
+  currency: 'PEN';
+  zoneId?: string | null;
+  zoneName: string;
+  zoneRecalculatedByPin: boolean;
+}
+
+export interface CreateManualOrderInput extends ManualQuoteInput {
+  contactName: string;
+  /** Total en soles cotizado por el front; si difiere del recalculado ⇒ 409. */
+  expectedTotal: number;
+}
+
+export interface ManualOrder {
+  orderId: string;
+  orderCode: string;
+  status: string;
+  totalCents: number;
+  paymentDueAt?: string;
+}
+
+/** Error estructurado del checkout manual ( evolving 409s del contrato ). */
+export class ManualCheckoutError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  /** Total recalculado que informa un 409 TotalMismatch (soles). */
+  readonly currentTotal?: number;
+  /** 409 INSUFFICIENT_STOCK: el key viejo nunca crea la orden, generar uno nuevo. */
+  readonly generateNewKey?: boolean;
+
+  constructor(
+    message: string,
+    opts: { status: number; code?: string; currentTotal?: number; generateNewKey?: boolean },
+  ) {
+    super(message);
+    this.name = 'ManualCheckoutError';
+    this.status = opts.status;
+    this.code = opts.code;
+    this.currentTotal = opts.currentTotal;
+    this.generateNewKey = opts.generateNewKey;
+  }
+}
+
+function toManualCheckoutError(status: number, data: unknown): ManualCheckoutError {
+  const body = (data ?? {}) as Record<string, unknown>;
+  const code = typeof body['code'] === 'string' ? (body['code'] as string) : undefined;
+  const rawTotal = body['currentTotal'] ?? body['total'] ?? body['newTotal'];
+  return new ManualCheckoutError(
+    typeof body['message'] === 'string'
+      ? (body['message'] as string)
+      : `Checkout manual falló: HTTP ${status}`,
+    {
+      status,
+      code,
+      currentTotal: typeof rawTotal === 'number' ? rawTotal : undefined,
+      generateNewKey: body['generateNewKey'] === true,
+    },
+  );
+}
+
+async function fetchManualCheckout<T>(
+  path: '/checkout/quote' | '/checkout/orders',
+  opts: { body: ContractQuoteInput | ContractCreateOrderInput; idempotencyKey?: string },
+): Promise<T> {
+  const token = await getIdToken();
+  if (!token) {
+    throw new ManualCheckoutError('No authenticated session', { status: 401 });
+  }
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+  if (opts.idempotencyKey) {
+    headers['Idempotency-Key'] = opts.idempotencyKey;
+  }
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(opts.body),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw toManualCheckoutError(res.status, await res.json().catch(() => null));
+  }
+  return res.json() as Promise<T>;
+}
+
+function mapManualQuote(res: ContractQuoteResponse): ManualQuote {
+  return {
+    items: (res.items ?? []).map((it) => ({
+      sku: it.sku,
+      productName: it.productName,
+      quantity: it.quantity,
+      unitPriceCents: solesToCents(it.unitPrice),
+      lineTotalCents: solesToCents(it.lineTotal),
+    })),
+    subtotalCents: solesToCents(res.subtotal),
+    shippingCents: solesToCents(res.shippingCost),
+    totalCents: solesToCents(res.total),
+    currency: res.currency,
+    zoneId: res.zoneId,
+    zoneName: res.zoneName,
+    zoneRecalculatedByPin: res.zoneRecalculatedByPin,
+  };
+}
+
 /**
  * Normaliza un ProductSummary del backend a la forma UI (thumbnailUrl).
  * Tolera: thumbnailUrl (featured + mocks), imageUrl (x-known-divergence),
@@ -432,6 +594,39 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(input),
     }).then(mapPaymentResult),
+
+  // --- Manual checkout por billetera (issue #15) ---
+  quoteManualCheckout: (input: ManualQuoteInput) =>
+    fetchManualCheckout<ContractQuoteResponse>('/checkout/quote', {
+      body: {
+        items: input.items,
+        shippingMethod: input.shippingMethod,
+        ...(input.shippingAddress ? { shippingAddress: input.shippingAddress } : {}),
+        ...(input.deliveryAddress ? { deliveryAddress: input.deliveryAddress } : {}),
+        ...(input.contactEmail ? { contactEmail: input.contactEmail } : {}),
+        receiptChannel: input.receiptChannel ?? 'WHATSAPP',
+      },
+    }).then(mapManualQuote),
+  createManualOrder: (input: CreateManualOrderInput, idempotencyKey: string) =>
+    fetchManualCheckout<{ order: ContractManualOrder }>('/checkout/orders', {
+      idempotencyKey,
+      body: {
+        items: input.items,
+        shippingMethod: input.shippingMethod,
+        ...(input.shippingAddress ? { shippingAddress: input.shippingAddress } : {}),
+        ...(input.deliveryAddress ? { deliveryAddress: input.deliveryAddress } : {}),
+        contactName: input.contactName,
+        ...(input.contactEmail ? { contactEmail: input.contactEmail } : {}),
+        expectedTotal: input.expectedTotal,
+        receiptChannel: input.receiptChannel ?? 'WHATSAPP',
+      },
+    }).then((r) => ({
+      orderId: r.order.orderId,
+      orderCode: r.order.orderCode,
+      status: r.order.status,
+      totalCents: solesToCents(r.order.total),
+      paymentDueAt: r.order.paymentDueAt,
+    })),
 
   // --- Authenticated Account ---
   getProfile: () => fetchAuthApi<{ profile: UserProfile }>('/me/profile').then((r) => r.profile),
