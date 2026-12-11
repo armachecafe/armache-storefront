@@ -121,6 +121,19 @@ test.describe('Detalle del pedido', () => {
     await expect(items.nth(1)).toContainText('Pendiente de pago');
   });
 
+  test('pedido pendiente muestra botón de WhatsApp con el código', async ({ page }) => {
+    await page.route(`${API}/me/orders/*`, (route) => route.fulfill(jsonBody(MOCK_ORDER_DETAIL_LEGACY)));
+
+    await page.goto('/cuenta/pedidos/detalle/?id=order-pend-001');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByTestId('order-detail')).toBeVisible({ timeout: 15000 });
+    const waButton = page.getByTestId('order-whatsapp-button');
+    await expect(waButton).toBeVisible();
+    expect(await waButton.getAttribute('href')).toContain('wa.me/51978777081');
+    expect(await waButton.getAttribute('href')).toContain('ARM-2026-026');
+  });
+
   test('lista de pedidos muestra la etiqueta del cliente', async ({ page }) => {
     await page.goto('/cuenta/pedidos/');
     await page.waitForLoadState('networkidle');

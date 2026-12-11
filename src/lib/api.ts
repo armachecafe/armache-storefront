@@ -28,10 +28,7 @@ type ContractSchemas = components['schemas'];
 
 type ContractCart = ContractSchemas['Cart'];
 type ContractCartItem = ContractSchemas['CartItem'];
-type ContractCheckoutSession = ContractSchemas['CheckoutSession'];
-type ContractCheckoutItem = NonNullable<ContractCheckoutSession['items']>[number];
 type ContractShippingQuote = ContractSchemas['ShippingQuote'];
-type ContractPaymentResult = ContractSchemas['PaymentResult'];
 type ContractQuoteInput = ContractSchemas['QuoteCheckoutInput'];
 type ContractQuoteResponse = ContractSchemas['QuoteCheckoutResponse'];
 type ContractCreateOrderInput = ContractSchemas['CreateManualOrderInput'];
@@ -96,49 +93,6 @@ export interface ShippingQuote {
   pickupAddress?: string;
 }
 
-export interface CheckoutSession {
-  sessionId: string;
-  status: string;
-  totalCents: number;
-  shippingCents: number;
-  items: CartItem[];
-}
-
-export interface PrepareCheckoutInput {
-  shippingAddress: {
-    recipientName: string;
-    street: string;
-    district?: string;
-    city: string;
-    department: string;
-    province: string;
-    postalCode?: string;
-    phoneNumber?: string;
-  };
-  contact: {
-    email: string;
-    name: string;
-    phoneNumber?: string;
-  };
-  shippingMethod: string;
-}
-
-export interface PaymentResult {
-  transactionId: string;
-  status: string;
-  gatewayRef?: string;
-}
-
-export interface InitiatePaymentInput {
-  checkoutSessionId: string;
-  orderRef: string;
-  amountCents: number;
-  currency: 'PEN';
-  customerEmail: string;
-  customerName?: string;
-  userId?: string;
-}
-
 // ProductDetail: UI shape keeps `images` embedded and re-uses the contract's
 // nested types. The wrapper merges the contract's top-level `images` back in.
 export type Variant = ContractVariant;
@@ -197,23 +151,6 @@ function mapCart(cart: ContractCart): Cart {
   };
 }
 
-function mapCheckoutSession(session: ContractCheckoutSession): CheckoutSession {
-  return {
-    sessionId: session.sessionId,
-    status: session.status,
-    totalCents: session.total,
-    shippingCents: session.shippingCost,
-    items: (session.items ?? []).map((it: ContractCheckoutItem) => ({
-      itemId: it.sku, // checkout items are keyed by sku; no itemId in contract
-      sku: it.sku,
-      name: it.productName,
-      priceCents: it.unitPrice,
-      quantity: it.quantity,
-      subtotalCents: it.lineTotal,
-    })),
-  };
-}
-
 function mapShippingQuote(quote: ContractShippingQuote): ShippingQuote {
   const days = quote.estimatedDays ? Number.parseInt(quote.estimatedDays, 10) : undefined;
   return {
@@ -223,15 +160,6 @@ function mapShippingQuote(quote: ContractShippingQuote): ShippingQuote {
     estimatedDays: Number.isFinite(days) ? days : undefined,
     pickupLocationId: quote.pickupLocationId,
     pickupAddress: quote.pickupLocationName,
-  };
-}
-
-function mapPaymentResult(result: ContractPaymentResult): PaymentResult {
-  // Live flow has no `status`; mock flow does. Normalize to the UI shape.
-  const status = 'status' in result ? result.status : 'INITIATED';
-  return {
-    transactionId: result.transactionId,
-    status,
   };
 }
 
@@ -417,27 +345,6 @@ function mapProductSummary(raw: ContractProductSummary & Record<string, unknown>
   return { ...(raw as object), thumbnailUrl } as ProductSummary;
 }
 
-/** Maps the UI PrepareCheckoutInput to the backend contract body. */
-function mapPrepareCheckoutBody(input: PrepareCheckoutInput): unknown {
-  const isPickup = input.shippingMethod === 'PICKUP' || input.shippingMethod === 'pickup';
-  return {
-    shippingAddress: {
-      department: input.shippingAddress.department,
-      province: input.shippingAddress.province,
-      district: input.shippingAddress.district ?? '',
-      addressLine: input.shippingAddress.street,
-    },
-    contact: {
-      fullName: input.shippingAddress.recipientName || input.contact.name,
-      email: input.contact.email,
-      phone: input.contact.phoneNumber ?? input.shippingAddress.phoneNumber ?? '',
-    },
-    shippingMethod: isPickup
-      ? { type: 'PICKUP', pickupLocationId: input.shippingMethod }
-      : { type: 'DELIVERY', zoneId: input.shippingMethod },
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Fetch helpers
 // ---------------------------------------------------------------------------
@@ -575,25 +482,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ department, province, district }),
     }).then((r) => r.quotes.map(mapShippingQuote)),
-
-  // --- Checkout (auth or guest with session) ---
-  prepareCheckout: (input: PrepareCheckoutInput) =>
-    fetchCartApi<{ session: ContractCheckoutSession }>('/checkout/prepare', {
-      method: 'POST',
-      body: JSON.stringify(mapPrepareCheckoutBody(input)),
-    }).then((r) => mapCheckoutSession(r.session)),
-  finalizeCheckout: (sessionId: string, paymentReference: string) =>
-    fetchCartApi<{ sessionId: string; status: string; orderId?: string | null }>('/checkout/finalize', {
-      method: 'POST',
-      body: JSON.stringify({ sessionId, paymentReference }),
-    }).then((r) => ({ status: r.status, orderId: r.orderId ?? undefined, orderCode: undefined as string | undefined })),
-
-  // --- Payment ---
-  initiatePayment: (input: InitiatePaymentInput) =>
-    fetchCartApi<ContractPaymentResult>('/payments/initiate', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }).then(mapPaymentResult),
 
   // --- Manual checkout por billetera (issue #15) ---
   quoteManualCheckout: (input: ManualQuoteInput) =>
