@@ -179,6 +179,42 @@ export const MOCK_ORDERS = {
   nextCursor: undefined,
 };
 
+/**
+ * Detalle fiel al backend REAL de GET /me/orders/{orderId} para una orden
+ * B2C manual en PENDING_PAYMENT: nace con dos eventos (ORDER_CREATED con
+ * toStatus CREATED + ORDER_PENDING_PAYMENT con toStatus PENDING_PAYMENT)
+ * y el timeline los muestra traducidos, sin duplicado visual.
+ */
+export const MOCK_ORDER_DETAIL = {
+  order: {
+    orderId: 'order-pend-001',
+    orderCode: 'ARM-2026-026',
+    status: 'PENDING_PAYMENT' as const,
+    totalCents: 5500,
+    shippingCents: 0,
+    items: [
+      {
+        sku: 'CAF-SI-250-G',
+        name: 'Café San Ignacio 250g',
+        quantity: 1,
+        priceCents: 5500,
+        subtotalCents: 5500,
+      },
+    ],
+    timeline: [
+      { status: 'CREATED', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'PENDING_PAYMENT', timestamp: '2026-12-10T19:14:27.000Z' },
+    ],
+    shippingAddress: {
+      recipientName: 'Juan Pérez',
+      street: 'Av. Larco 123',
+      city: 'Miraflores',
+      department: 'Lima',
+    },
+    createdAt: '2026-12-10T19:14:27.000Z',
+  },
+};
+
 export const MOCK_LOT_PROFILE = {
   lotCode: 'LOT-2026-001',
   sku: 'CAF-SI-250-G',

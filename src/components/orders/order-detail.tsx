@@ -2,7 +2,7 @@
 
 import { Package, Truck, MapPin } from 'lucide-react';
 import type { OrderDetail as OrderDetailType, OrderTimeline, OrderItem } from '@/lib/api';
-import { OrderStatusBadge } from '@/components/orders/order-status-badge';
+import { OrderStatusBadge, getOrderStatusLabel } from '@/components/orders/order-status-badge';
 
 interface OrderDetailProps {
   order: OrderDetailType;
@@ -39,7 +39,7 @@ export function OrderDetail({ order }: OrderDetailProps) {
               <li key={idx} className="flex items-start gap-3">
                 <div className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${idx === 0 ? 'bg-brand-primary' : 'bg-gray-300'}`} />
                 <div>
-                  <p className="text-sm font-medium text-gray-900">{event.status}</p>
+                  <p className="text-sm font-medium text-gray-900">{getOrderStatusLabel(event.status)}</p>
                   <p className="text-xs text-gray-500">
                     {new Date(event.timestamp).toLocaleDateString('es-PE', {
                       day: 'numeric',
