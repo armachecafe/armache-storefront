@@ -26,7 +26,7 @@ export function OrderCard({ order }: OrderCardProps) {
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <span className="font-mono text-sm font-semibold text-gray-900">{order.orderCode}</span>
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={order.status} displayStatus={order.displayStatus} />
           </div>
           <p className="text-xs text-gray-500">{date} · {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}</p>
         </div>

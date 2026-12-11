@@ -2,7 +2,7 @@
 
 import { Package, Truck, MapPin } from 'lucide-react';
 import type { OrderDetail as OrderDetailType, OrderTimeline, OrderItem } from '@/lib/api';
-import { OrderStatusBadge, getOrderStatusLabel } from '@/components/orders/order-status-badge';
+import { OrderStatusBadge, getDisplayLabel, resolveDisplayStatus } from '@/components/orders/order-status-badge';
 
 interface OrderDetailProps {
   order: OrderDetailType;
@@ -27,7 +27,7 @@ export function OrderDetail({ order }: OrderDetailProps) {
           </h2>
           <p className="text-sm text-gray-500">{createdDate}</p>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <OrderStatusBadge status={order.status} displayStatus={order.displayStatus} />
       </div>
 
       {/* Timeline */}
@@ -36,10 +36,10 @@ export function OrderDetail({ order }: OrderDetailProps) {
           <h3 className="text-sm font-semibold text-gray-900 mb-3">Estado del pedido</h3>
           <ol className="space-y-3">
             {order.timeline.map((event: OrderTimeline, idx: number) => (
-              <li key={idx} className="flex items-start gap-3">
+              <li key={idx} className="flex items-start gap-3" data-testid="order-timeline-item">
                 <div className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${idx === 0 ? 'bg-brand-primary' : 'bg-gray-300'}`} />
                 <div>
-                  <p className="text-sm font-medium text-gray-900">{getOrderStatusLabel(event.status)}</p>
+                  <p className="text-sm font-medium text-gray-900">{getDisplayLabel(resolveDisplayStatus(event.displayStatus, event.status))}</p>
                   <p className="text-xs text-gray-500">
                     {new Date(event.timestamp).toLocaleDateString('es-PE', {
                       day: 'numeric',

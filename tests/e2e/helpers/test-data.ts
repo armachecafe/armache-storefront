@@ -171,6 +171,7 @@ export const MOCK_ORDERS = {
       orderId: 'order-001',
       orderCode: 'ARM-2026-001',
       status: 'CONFIRMED' as const,
+      displayStatus: 'PAID' as const,
       totalCents: 10500,
       itemCount: 2,
       createdAt: '2026-06-01T10:00:00Z',
@@ -180,12 +181,45 @@ export const MOCK_ORDERS = {
 };
 
 /**
- * Detalle fiel al backend REAL de GET /me/orders/{orderId} para una orden
- * B2C manual en PENDING_PAYMENT: nace con dos eventos (ORDER_CREATED con
- * toStatus CREATED + ORDER_PENDING_PAYMENT con toStatus PENDING_PAYMENT)
- * y el timeline los muestra traducidos, sin duplicado visual.
+ * Detalle fiel al backend REAL de GET /me/orders/{orderId} para la orden
+ * ARM-2026-0026: nace con ORDER_CREATED, sigue ORDER_PENDING_PAYMENT y
+ * ORDER_CONFIRMED; el backend deriva displayStatus por evento (S6) y el
+ * badge muestra el displayStatus de la orden (S5).
  */
 export const MOCK_ORDER_DETAIL = {
+  order: {
+    orderId: 'order-pend-001',
+    orderCode: 'ARM-2026-026',
+    status: 'CONFIRMED' as const,
+    displayStatus: 'PAID' as const,
+    totalCents: 5500,
+    shippingCents: 0,
+    items: [
+      {
+        sku: 'CAF-SI-250-G',
+        name: 'Café San Ignacio 250g',
+        quantity: 1,
+        priceCents: 5500,
+        subtotalCents: 5500,
+      },
+    ],
+    timeline: [
+      { status: 'PENDING_PAYMENT', displayStatus: 'RECEIVED', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'PENDING_PAYMENT', displayStatus: 'PENDING_PAYMENT', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'CONFIRMED', displayStatus: 'PAID', timestamp: '2026-12-10T23:48:35.000Z' },
+    ],
+    shippingAddress: {
+      recipientName: 'Juan Pérez',
+      street: 'Av. Larco 123',
+      city: 'Miraflores',
+      department: 'Lima',
+    },
+    createdAt: '2026-12-10T19:14:27.000Z',
+  },
+};
+
+/** Respuesta sin `displayStatus` (backend viejo): el front lo deriva de `status`. */
+export const MOCK_ORDER_DETAIL_LEGACY = {
   order: {
     orderId: 'order-pend-001',
     orderCode: 'ARM-2026-026',
@@ -204,6 +238,75 @@ export const MOCK_ORDER_DETAIL = {
     timeline: [
       { status: 'CREATED', timestamp: '2026-12-10T19:14:27.000Z' },
       { status: 'PENDING_PAYMENT', timestamp: '2026-12-10T19:14:27.000Z' },
+    ],
+    shippingAddress: {
+      recipientName: 'Juan Pérez',
+      street: 'Av. Larco 123',
+      city: 'Miraflores',
+      department: 'Lima',
+    },
+    createdAt: '2026-12-10T19:14:27.000Z',
+  },
+};
+
+/** Orden con la prueba de pago en revisión (S9: backend PENDING_PAYMENT + PROOF_RECEIVED). */
+export const MOCK_ORDER_DETAIL_REVIEW = {
+  order: {
+    orderId: 'order-pend-001',
+    orderCode: 'ARM-2026-026',
+    status: 'PENDING_PAYMENT' as const,
+    displayStatus: 'PAYMENT_REVIEW' as const,
+    totalCents: 5500,
+    shippingCents: 0,
+    items: [
+      {
+        sku: 'CAF-SI-250-G',
+        name: 'Café San Ignacio 250g',
+        quantity: 1,
+        priceCents: 5500,
+        subtotalCents: 5500,
+      },
+    ],
+    timeline: [
+      { status: 'PENDING_PAYMENT', displayStatus: 'RECEIVED', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'PENDING_PAYMENT', displayStatus: 'PENDING_PAYMENT', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'PENDING_PAYMENT', displayStatus: 'PAYMENT_REVIEW', timestamp: '2026-12-10T23:48:35.000Z' },
+    ],
+    shippingAddress: {
+      recipientName: 'Juan Pérez',
+      street: 'Av. Larco 123',
+      city: 'Miraflores',
+      department: 'Lima',
+    },
+    createdAt: '2026-12-10T19:14:27.000Z',
+  },
+};
+
+/**
+ * Orden tras un rechazo: lo guardado es PENDING_PAYMENT + PENDING, así que
+ * el badge muestra Pendiente de pago y el historial conserva Pago rechazado.
+ */
+export const MOCK_ORDER_DETAIL_REJECTED = {
+  order: {
+    orderId: 'order-pend-001',
+    orderCode: 'ARM-2026-026',
+    status: 'PENDING_PAYMENT' as const,
+    displayStatus: 'PENDING_PAYMENT' as const,
+    totalCents: 5500,
+    shippingCents: 0,
+    items: [
+      {
+        sku: 'CAF-SI-250-G',
+        name: 'Café San Ignacio 250g',
+        quantity: 1,
+        priceCents: 5500,
+        subtotalCents: 5500,
+      },
+    ],
+    timeline: [
+      { status: 'PENDING_PAYMENT', displayStatus: 'RECEIVED', createdAt: '2026-12-10T19:14:27.000Z', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'PENDING_PAYMENT', displayStatus: 'PAYMENT_REVIEW', createdAt: '2026-12-10T19:14:27.000Z', timestamp: '2026-12-10T19:14:27.000Z' },
+      { status: 'PENDING_PAYMENT', displayStatus: 'PAYMENT_REJECTED', createdAt: '2026-12-10T23:48:35.000Z', timestamp: '2026-12-10T23:48:35.000Z' },
     ],
     shippingAddress: {
       recipientName: 'Juan Pérez',
