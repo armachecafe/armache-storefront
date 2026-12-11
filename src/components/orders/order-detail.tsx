@@ -33,12 +33,12 @@ export function OrderDetail({ order }: OrderDetailProps) {
         <OrderStatusBadge status={order.status} displayStatus={order.displayStatus} />
       </div>
 
-      {/* Timeline */}
+      {/* Timeline: lo más nuevo primero (el backend la manda cronológica) */}
       {order.timeline.length > 0 && (
         <div className="border border-gray-100 rounded-lg p-4">
           <h3 className="text-sm font-semibold text-gray-900 mb-3">Estado del pedido</h3>
           <ol className="space-y-3">
-            {order.timeline.map((event: OrderTimeline, idx: number) => (
+            {[...order.timeline].reverse().map((event: OrderTimeline, idx: number) => (
               <li key={idx} className="flex items-start gap-3" data-testid="order-timeline-item">
                 <div className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${idx === 0 ? 'bg-brand-primary' : 'bg-gray-300'}`} />
                 <div>
