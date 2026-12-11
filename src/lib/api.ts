@@ -31,6 +31,7 @@ type ContractCartItem = ContractSchemas['CartItem'];
 type ContractShippingQuote = ContractSchemas['ShippingQuote'];
 type ContractQuoteInput = ContractSchemas['QuoteCheckoutInput'];
 type ContractQuoteResponse = ContractSchemas['QuoteCheckoutResponse'];
+type ContractQuoteItem = ContractSchemas['QuoteCheckoutItem'];
 type ContractCreateOrderInput = ContractSchemas['CreateManualOrderInput'];
 type ContractManualOrder = ContractSchemas['ManualOrder'];
 
@@ -306,7 +307,7 @@ async function fetchManualCheckout<T>(
 
 function mapManualQuote(res: ContractQuoteResponse): ManualQuote {
   return {
-    items: (res.items ?? []).map((it) => ({
+    items: (res.items ?? []).map((it: ContractQuoteItem) => ({
       sku: it.sku,
       productName: it.productName,
       quantity: it.quantity,
