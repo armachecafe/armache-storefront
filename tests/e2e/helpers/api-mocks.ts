@@ -11,6 +11,7 @@ import {
   MOCK_PROFILE,
   MOCK_ADDRESSES,
   MOCK_ORDERS,
+  MOCK_ORDER_DETAIL,
   MOCK_LOT_PROFILE,
 } from './test-data';
 
@@ -94,6 +95,11 @@ export async function mockAuthenticatedApis(page: Page) {
   await page.route(`${API_BASE}/me/addresses`, (route) => route.fulfill(json(MOCK_ADDRESSES)));
   await page.route(`${API_BASE}/me/orders?*`, (route) => route.fulfill(json(MOCK_ORDERS)));
   await page.route(`${API_BASE}/me/orders`, (route) => route.fulfill(json(MOCK_ORDERS)));
+}
+
+/** Mock order detail (GET /me/orders/:id) — vista Estado del pedido. */
+export async function mockOrderDetail(page: Page) {
+  await page.route(`${API_BASE}/me/orders/*`, (route) => route.fulfill(json(MOCK_ORDER_DETAIL)));
 }
 
 /** Mock traceability API */
