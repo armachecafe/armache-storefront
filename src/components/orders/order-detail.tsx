@@ -122,6 +122,29 @@ export function OrderDetail({ order }: OrderDetailProps) {
         </div>
       )}
 
+      {/* Vencimiento del pago (S4): solo si el backend lo informa */}
+      {needsPayment && order.paymentDueAt && (
+        <p className="text-sm text-amber-700" data-testid="order-due-date">
+          Pagalo antes del{' '}
+          {new Date(order.paymentDueAt).toLocaleString('es-PE', {
+            day: 'numeric',
+            month: 'long',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </p>
+      )}
+
+      {/* Fecha de entrega del order_confirm (S4/P2) */}
+      {order.deliveryDate && (
+        <div className="border border-gray-100 rounded-lg p-4">
+          <p className="text-sm text-gray-600">Fecha de entrega</p>
+          <p className="text-sm font-medium text-gray-900" data-testid="order-delivery-date">
+            {order.deliveryDate}
+          </p>
+        </div>
+      )}
+
       {/* Pendiente de pago: botón a WhatsApp con el código (S4) */}
       {needsPayment && (
         <div className="space-y-2">

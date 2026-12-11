@@ -7,6 +7,7 @@ import {
   mockOrderDetail,
 } from '../../helpers/api-mocks';
 import {
+  MOCK_ORDER_DETAIL,
   MOCK_ORDER_DETAIL_LEGACY,
   MOCK_ORDER_DETAIL_REVIEW,
   MOCK_ORDER_DETAIL_REJECTED,
@@ -132,6 +133,44 @@ test.describe('Detalle del pedido', () => {
     await expect(waButton).toBeVisible();
     expect(await waButton.getAttribute('href')).toContain('wa.me/51978777081');
     expect(await waButton.getAttribute('href')).toContain('ARM-2026-026');
+  });
+
+  test('pedido pendiente muestra vencimiento de pago', async ({ page }) => {
+    await page.route(`${API}/me/orders/*`, (route) =>
+      route.fulfill(
+        jsonBody({
+          order: {
+            ...MOCK_ORDER_DETAIL_LEGACY.order,
+            paymentDueAt: '2026-12-11T17:00:00.000Z',
+          },
+        }),
+      ),
+    );
+
+    await page.goto('/cuenta/pedidos/detalle/?id=order-pend-001');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByTestId('order-detail')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('order-due-date')).toBeVisible();
+  });
+
+  test('pedido en preparación muestra fecha de entrega', async ({ page }) => {
+    await page.route(`${API}/me/orders/*`, (route) =>
+      route.fulfill(
+        jsonBody({
+          order: {
+            ...MOCK_ORDER_DETAIL.order,
+            deliveryDate: '15 de diciembre',
+          },
+        }),
+      ),
+    );
+
+    await page.goto('/cuenta/pedidos/detalle/?id=order-pend-001');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByTestId('order-detail')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('order-delivery-date')).toContainText('15 de diciembre');
   });
 
   test('lista de pedidos muestra la etiqueta del cliente', async ({ page }) => {
