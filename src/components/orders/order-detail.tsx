@@ -16,6 +16,9 @@ export function OrderDetail({ order }: OrderDetailProps) {
     hour: '2-digit',
     minute: '2-digit',
   });
+  const displayKey = resolveDisplayStatus(order.displayStatus, order.status);
+  const needsPayment =
+    displayKey === 'PENDING_PAYMENT' || displayKey === 'PAYMENT_REVIEW';
 
   return (
     <div className="space-y-6" data-testid="order-detail">
@@ -116,6 +119,48 @@ export function OrderDetail({ order }: OrderDetailProps) {
       {order.paymentMethod && (
         <div className="text-sm text-gray-500">
           Pagado con: {order.paymentMethod}
+        </div>
+      )}
+
+      {/* Vencimiento del pago (S4): solo si el backend lo informa */}
+      {needsPayment && order.paymentDueAt && (
+        <p className="text-sm text-amber-700" data-testid="order-due-date">
+          Pagalo antes del{' '}
+          {new Date(order.paymentDueAt).toLocaleString('es-PE', {
+            day: 'numeric',
+            month: 'long',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </p>
+      )}
+
+      {/* Fecha de entrega del order_confirm (S4/P2) */}
+      {order.deliveryDate && (
+        <div className="border border-gray-100 rounded-lg p-4">
+          <p className="text-sm text-gray-600">Fecha de entrega</p>
+          <p className="text-sm font-medium text-gray-900" data-testid="order-delivery-date">
+            {order.deliveryDate}
+          </p>
+        </div>
+      )}
+
+      {/* Pendiente de pago: botón a WhatsApp con el código (S4) */}
+      {needsPayment && (
+        <div className="space-y-2">
+          <a
+            href={`https://wa.me/51978777081?text=${encodeURIComponent(order.orderCode)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block w-full text-center py-3 px-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700"
+            data-testid="order-whatsapp-button"
+          >
+            Enviar comprobante por WhatsApp
+          </a>
+          <p className="text-xs text-gray-500 text-center">
+            Pagalo por Yape o Plin al +51 947 258 244 y mandá la captura con tu
+            código de pedido.
+          </p>
         </div>
       )}
     </div>

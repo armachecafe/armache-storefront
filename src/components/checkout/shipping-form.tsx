@@ -31,6 +31,9 @@ export interface ShippingData {
   shippingMethod: string;
   shippingCostCents: number;
   consentGiven: boolean;
+  /** Pin del mapa (S7): requerido con DELIVERY, manda sobre el distrito. */
+  pin?: { lat: number; lng: number };
+  pickupLocationId?: string;
 }
 
 interface ShippingFormProps {
@@ -56,6 +59,8 @@ export function ShippingForm({ onComplete, isLoading }: ShippingFormProps) {
   const [email, setEmail] = useState('');
   const [contactName, setContactName] = useState('');
   const [consent, setConsent] = useState(false);
+  const [pinLat, setPinLat] = useState('');
+  const [pinLng, setPinLng] = useState('');
 
   // Shipping quotes
   const [quotes, setQuotes] = useState<ShippingQuote[]>([]);
@@ -127,6 +132,8 @@ export function ShippingForm({ onComplete, isLoading }: ShippingFormProps) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const selectedQuote = quotes.find((q) => q.method === selectedMethod);
+    const lat = Number.parseFloat(pinLat);
+    const lng = Number.parseFloat(pinLng);
 
     onComplete({
       address: { recipientName, street, district, city, department, province, postalCode, phoneNumber },
@@ -134,10 +141,17 @@ export function ShippingForm({ onComplete, isLoading }: ShippingFormProps) {
       shippingMethod: selectedMethod,
       shippingCostCents: selectedQuote?.costCents ?? 0,
       consentGiven: consent,
+      pickupLocationId: selectedQuote?.pickupLocationId,
+      ...(Number.isFinite(lat) && Number.isFinite(lng) ? { pin: { lat, lng } } : {}),
     });
   }
 
-  const isValid = recipientName && street && city && department && province && email && contactName && selectedMethod && (isAuthenticated || consent);
+  const needsPin = selectedMethod !== '' && !/pickup|recojo/i.test(selectedMethod);
+  const pinLatNum = Number.parseFloat(pinLat);
+  const pinLngNum = Number.parseFloat(pinLng);
+  const pinValid = !needsPin || (Number.isFinite(pinLatNum) && Number.isFinite(pinLngNum));
+
+  const isValid = recipientName && street && city && department && province && contactName && selectedMethod && pinValid && (isAuthenticated || consent);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" data-testid="shipping-form">
@@ -151,8 +165,8 @@ export function ShippingForm({ onComplete, isLoading }: ShippingFormProps) {
               <input id="contact-name" type="text" required value={contactName} onChange={(e) => setContactName(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary" data-testid="shipping-contact-name" />
             </div>
             <div>
-              <label htmlFor="contact-email" className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
-              <input id="contact-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary" data-testid="shipping-contact-email" />
+              <label htmlFor="contact-email" className="block text-sm font-medium text-gray-700 mb-1">Email (opcional, para enviarte el comprobante)</label>
+              <input id="contact-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary" data-testid="shipping-contact-email" />
             </div>
           </div>
           <div>
@@ -252,6 +266,26 @@ export function ShippingForm({ onComplete, isLoading }: ShippingFormProps) {
           </label>
         ))}
       </fieldset>
+
+      {/* Pin del mapa (S7): con DELIVERY manda sobre el distrito elegido */}
+      {needsPin && (
+        <fieldset className="space-y-4">
+          <legend className="text-lg font-semibold text-gray-900">Pin de entrega *</legend>
+          <p className="text-xs text-gray-500">
+            Pegá las coordenadas desde Google Maps (clic derecho sobre tu dirección → copiar latitud y longitud). Si el pin cae en otro distrito, manda el pin.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="pin-lat" className="block text-sm font-medium text-gray-700 mb-1">Latitud *</label>
+              <input id="pin-lat" type="number" step="any" value={pinLat} onChange={(e) => setPinLat(e.target.value)} placeholder="-12.09" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary" data-testid="shipping-pin-lat" />
+            </div>
+            <div>
+              <label htmlFor="pin-lng" className="block text-sm font-medium text-gray-700 mb-1">Longitud *</label>
+              <input id="pin-lng" type="number" step="any" value={pinLng} onChange={(e) => setPinLng(e.target.value)} placeholder="-77.02" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary" data-testid="shipping-pin-lng" />
+            </div>
+          </div>
+        </fieldset>
+      )}
 
       {/* Consent for guests */}
       {!isAuthenticated && (
