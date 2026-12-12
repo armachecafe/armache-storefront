@@ -113,7 +113,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      // 1) Try sign-in (existing number).
+      // 1) Sign-up primero (con consentimiento): el pool no revela números
+      // desconocidos en el login — StartAuth responde SELECT_CHALLENGE igual
+      // (verificado contra prod) y UserNotFound nunca llega. Solo SignUp
+      // distingue con UsernameExistsException (verificado contra prod).
+      if (!opts.consentAccepted) {
+        throw toPhoneAuthError({ name: 'ConsentRequired', message: 'consent required' });
+      }
+      try {
+        await signUpPhone({
+          phone: e164,
+          givenName: opts.givenName || undefined,
+          familyName: opts.familyName || undefined,
+        });
+        // Número nuevo: a confirmar el código de registro.
+        setPendingPhone(e164);
+        setPendingMode('register');
+        return { mode: 'register' };
+      } catch (err) {
+        const signUpErr = err as PhoneAuthError;
+        // NotAuthorized = número ya registrado (UsernameExists mapeado) o
+        // carrera de confirmación: se sigue al login. Bloqueado/inválido se
+        // propaga (NotEnabled, InvalidPhone).
+        if (signUpErr.code !== 'NotAuthorized') throw signUpErr;
+      }
+
+      // 2) Sign-in (número existente o recién confirmado en carrera).
       try {
         const out = await signInPhone(e164);
         if (out.isSignedIn) {
@@ -126,34 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { mode: 'login' };
       } catch (err) {
         const phoneErr = err as PhoneAuthError;
+        // Compatibilidad: pools que sí distinguen inexistentes.
         if (phoneErr.code !== 'UserNotFound') throw phoneErr;
-
-        // 2) Unknown number → allowlisted sign-up (consent required).
-        if (!opts.consentAccepted) {
-          throw toPhoneAuthError({ name: 'ConsentRequired', message: 'consent required' });
-        }
-        try {
-          await signUpPhone({
-            phone: e164,
-            givenName: opts.givenName || undefined,
-            familyName: opts.familyName || undefined,
-          });
-        } catch (signUpErr) {
-          const signUpPhoneErr = signUpErr as PhoneAuthError;
-          // Race: number confirmed between the failed sign-in and sign-up.
-          if (signUpPhoneErr.code === 'NotAuthorized') {
-            const retry = await signInPhone(e164);
-            if (retry.isSignedIn) {
-              cancelPhoneAuth();
-              await refreshUser();
-            } else {
-              setPendingPhone(e164);
-              setPendingMode('login');
-            }
-            return { mode: 'login' };
-          }
-          throw signUpPhoneErr;
-        }
         setPendingPhone(e164);
         setPendingMode('register');
         return { mode: 'register' };
