@@ -20,6 +20,9 @@ const BLOCKED_E164 = '+51900000000';
 const REGISTER_CODE = '123456';
 const LOGIN_CODE = '12345678';
 
+/** Orden de llamadas Cognito por test (para afirmar signup-primero). Se vacía en mockCognitoPhoneAuth. */
+const cognitoCallOrder: string[] = [];
+
 async function fillCode(page: Page, code: string) {
   for (let i = 0; i < code.length; i++) {
     await page.getByTestId(`phone-code-digit-${i}`).fill(code[i] ?? '');
@@ -60,10 +63,12 @@ function cognitoOk(data: unknown) {
  * SMS_OTP → RespondToAuthChallenge(code) → AuthenticationResult (JWTs).
  */
 async function mockCognitoPhoneAuth(page: Page) {
+  cognitoCallOrder.length = 0;
   // Numbers that completed ConfirmSignUp now exist: InitiateAuth must challenge.
   const confirmed = new Set<string>();
   await page.route('**/cognito-idp.*.amazonaws.com/**', (route) => {
     const target = route.request().headers()['x-amz-target'] ?? '';
+    cognitoCallOrder.push(target);
     const body = route.request().postDataJSON() as Record<string, unknown> | null;
 
     if (target.includes('InitiateAuth')) {
@@ -164,6 +169,13 @@ async function mockCognitoPhoneAuth(page: Page) {
           ),
         );
       }
+      // Comportamiento real verificado contra prod: SignUp con número ya
+      // registrado responde UsernameExistsException (sin enviar código).
+      if (username === EXISTING_E164) {
+        return route.fulfill(
+          cognitoError('UsernameExistsException', 'User already exists.'),
+        );
+      }
       return route.fulfill(cognitoOk({ UserConfirmed: false, UserSub: 'new-user-sub' }));
     }
 
@@ -227,6 +239,25 @@ test.describe('/cuenta passwordless (teléfono + OTP por WhatsApp)', () => {
     await expect(page.getByTestId('phone-whatsapp-copy')).not.toContainText(EXISTING_E164);
     // Login emite 8 dígitos (verificado contra prod): 8 casillas.
     await expect(page.getByTestId('phone-code-digit-7')).toBeVisible();
+
+    await fillCode(page, LOGIN_CODE);
+    await page.getByTestId('phone-code-submit').click();
+
+    await expect(page).toHaveURL(/\/cuenta\/perfil/);
+    await expect(page.getByTestId('profile-page')).toBeVisible();
+  });
+
+  test('existing number tries sign-up first (pool no revela inexistentes) y cae a login', async ({ page }) => {
+    await page.goto('/cuenta/');
+    await page.getByTestId('phone-input').fill(EXISTING_PHONE);
+    await page.getByTestId('phone-consent-checkbox').check();
+    await page.getByTestId('phone-submit-button').click();
+
+    await expect(page.getByTestId('phone-code-form')).toBeVisible();
+    const signUpIdx = cognitoCallOrder.findIndex((t) => /(^|\.)SignUp$/.test(t));
+    const initiateIdx = cognitoCallOrder.findIndex((t) => /(^|\.)InitiateAuth$/.test(t));
+    expect(signUpIdx).toBeGreaterThanOrEqual(0);
+    expect(initiateIdx).toBeGreaterThan(signUpIdx);
 
     await fillCode(page, LOGIN_CODE);
     await page.getByTestId('phone-code-submit').click();
